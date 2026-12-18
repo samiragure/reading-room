@@ -148,11 +148,44 @@
   function ring(value, max, size, label) {
     var r = size / 2 - 10, c = 2 * Math.PI * r, f = max ? Math.min(1, value / max) : 0;
     return '<div class="ring" style="width:' + size + 'px;height:' + size + 'px"><svg width="' + size + '" height="' + size + '">' +
-      '<defs><linearGradient id="rg" x1="0" x2="1"><stop offset="0" stop-color="#B8913F"/><stop offset="1" stop-color="#F3DDA3"/></linearGradient></defs>' +
+      '<defs><linearGradient id="rg" x1="0" x2="1"><stop offset="0" style="stop-color:var(--gold3)"/><stop offset="1" style="stop-color:var(--gold2)"/></linearGradient></defs>' +
       '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="rgba(255,240,220,.08)" stroke-width="12"/>' +
       '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="url(#rg)" stroke-width="12" stroke-linecap="round" ' +
       'stroke-dasharray="' + (c * f).toFixed(1) + ' ' + c.toFixed(1) + '" style="filter:drop-shadow(0 0 6px rgba(226,194,122,.7))"/></svg>' +
       '<div class="c"><div><div class="big" style="font-size:' + Math.round(size / 4) + 'px">' + value + '</div><div class="small muted">' + label + '</div></div></div></div>';
+  }
+
+  /* ---------- colour themes ---------- */
+  var THEMES = {
+    academia: { name: 'Dark Academia', bg: '#16100D', cream: '#F6EEDF', soft: '#CDBDA6', faint: '#9C8B78', acc: '#E2C27A', gold2: '#F3DDA3', gold3: '#B8913F', on: '#2A211C',
+      tint: '255,240,220', edge: '240,214,160', panel: '44,32,26', bg1: '120,72,40', bg2: '110,43,58', bg3: '60,40,28' },
+    burgundy: { name: 'Burgundy', bg: '#1A0B10', cream: '#FBEFF2', soft: '#DDBFC8', faint: '#A98C95', acc: '#E8B4A0', gold2: '#F6D3C4', gold3: '#B97A66', on: '#2A1018',
+      tint: '255,228,235', edge: '240,190,200', panel: '52,22,32', bg1: '130,34,60', bg2: '90,22,44', bg3: '60,18,30' },
+    midnight: { name: 'Midnight', bg: '#0A0F1E', cream: '#EEF2FB', soft: '#B9C3DB', faint: '#8792B0', acc: '#C9D3EA', gold2: '#EEF2FF', gold3: '#8E9BBE', on: '#121A30',
+      tint: '220,230,255', edge: '190,205,240', panel: '22,30,52', bg1: '40,64,130', bg2: '120,100,50', bg3: '20,28,60' },
+    forest: { name: 'Forest', bg: '#0C140F', cream: '#EEF3EA', soft: '#BECDB7', faint: '#8B9D85', acc: '#CDAA64', gold2: '#E8D19C', gold3: '#AC8C4C', on: '#1A2418',
+      tint: '230,245,225', edge: '210,225,190', panel: '24,38,28', bg1: '44,86,56', bg2: '90,72,30', bg3: '24,46,30' },
+    blush: { name: 'Blush', bg: '#1C0916', cream: '#FFF0F7', soft: '#EBC0D6', faint: '#BB8DA6', acc: '#FF9FCB', gold2: '#FFD0E6', gold3: '#C45C92', on: '#2A0A1E',
+      tint: '255,225,240', edge: '255,190,220', panel: '60,20,46', bg1: '200,40,130', bg2: '130,30,95', bg3: '80,20,60' }
+  };
+  function rgbOf(hex) { var n = parseInt(String(hex).replace('#', ''), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+  function hexOf(c) { return '#' + c.map(function (v) { v = Math.max(0, Math.min(255, Math.round(v))); return (v < 16 ? '0' : '') + v.toString(16); }).join('').toUpperCase(); }
+  function mix(c, to, t) { return c.map(function (v, i) { return v + (to[i] - v) * t; }); }
+  function lum(c) { var a = c.map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]; }
+  /* A chosen accent: lightened until it reads on the dark page, with a lighter and a deeper shade for the glows and buttons. */
+  function accentSet(hex) {
+    var c = rgbOf(hex), k = 0;
+    while (lum(c) < 0.3 && k++ < 20) c = mix(c, [255, 255, 255], 0.12);
+    var hi = mix(c, [255, 255, 255], 0.45), lo = mix(c, [0, 0, 0], 0.1);
+    return { acc: c, gold2: hexOf(hi), gold3: hexOf(lo), on: '#1E1712' };   // checked: readable for any colour
+  }
+  function applyTheme() {
+    var t = THEMES[S.settings.theme] || THEMES.academia, r = document.documentElement.style;
+    var a = S.settings.accent ? accentSet(S.settings.accent) : { acc: rgbOf(t.acc), gold2: t.gold2, gold3: t.gold3, on: t.on };
+    var vars = { '--bg': t.bg, '--cream': t.cream, '--soft': t.soft, '--faint': t.faint, '--tint': t.tint, '--edge': t.edge, '--panel': t.panel,
+      '--bg1': t.bg1, '--bg2': t.bg2, '--bg3': t.bg3, '--acc': a.acc.map(Math.round).join(','), '--gold2': a.gold2, '--gold3': a.gold3, '--on-acc': a.on };
+    Object.keys(vars).forEach(function (k) { r.setProperty(k, vars[k]); });
+    var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', t.bg);
   }
 
   /* ---------- views ---------- */
@@ -358,6 +391,13 @@
     var s = S.settings;
     return header('Make it yours', 'Settings', 'Everything is saved on this device only') +
       '<div class="grid g-home">' +
+      '<section class="card s12"><h3>Colours</h3><div class="chips" style="gap:12px">' + Object.keys(THEMES).map(function (k) {
+        var t = THEMES[k], on = (s.theme || 'academia') === k;
+        return '<button class="chip' + (on ? ' on' : '') + '" data-theme="' + k + '" style="display:flex;align-items:center;gap:10px;padding:8px 14px 8px 8px">' +
+          '<span style="width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 30%,' + t.acc + ' 0 30%,' + t.bg + ' 75%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)"></span>' + t.name + '</button>';
+      }).join('') + '</div>' +
+      '<div class="row" style="margin-top:16px;flex-wrap:wrap;gap:12px"><label class="row small" style="gap:10px;font-weight:700">Accent colour <input type="color" id="s-acc" value="' + esc(s.accent || THEMES[s.theme || 'academia'].acc) + '" style="width:48px;height:36px;border:0;background:none;padding:0;cursor:pointer"></label>' +
+      (s.accent ? '<button class="btn ghost sm" data-act="accreset">Use the theme’s colour</button>' : '<span class="small muted">The glow, buttons and rings. Pick any colour you like.</span>') + '</div></section>' +
       '<section class="card s6"><h3>You</h3><div class="form" style="grid-template-columns:1fr 1fr">' +
       '<label class="field" style="grid-column:span 2">Your name<input class="in" id="s-name" value="' + esc(s.name) + '" placeholder="for the greeting on Home"></label>' +
       '<label class="field">Books this year<input class="in" type="number" id="s-goal" min="0" value="' + esc(s.goal) + '"></label>' +
@@ -495,6 +535,7 @@
   function view() { var v = (location.hash || '#home').slice(1); return V[v] ? v : 'home'; }
   function render() {
     var v = view(), main = $('#main');
+    applyTheme();
     main.innerHTML = V[v]();
     $$('#nav a').forEach(function (a) { a.classList.toggle('on', a.dataset.v === v); });
     fixCovers(main);
@@ -514,7 +555,7 @@
   }
 
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-act],[data-open],[data-pick],[data-st],[data-gst],[data-save],[data-del],[data-dellog],[data-logfor],[data-finish],[data-cy],[data-cm],[data-chy]');
+    var t = e.target.closest('[data-act],[data-theme],[data-open],[data-pick],[data-st],[data-gst],[data-save],[data-del],[data-dellog],[data-logfor],[data-finish],[data-cy],[data-cm],[data-chy]');
     if (!t) { if (e.target.id === 'modal') closeModal(); return; }
     var d = t.dataset, a = d.act;
     if (d.open) return editBook(d.open);
@@ -529,6 +570,8 @@
     if (d.cy) { cal.year += +d.cy; return render(); }
     if (d.cm) { cal.month += +d.cm; if (cal.month < 0) { cal.month = 11; cal.year--; } if (cal.month > 11) { cal.month = 0; cal.year++; } return render(); }
     if (d.chy) { chy += +d.chy; return render(); }
+    if (d.theme) { S.settings.theme = d.theme; S.settings.accent = ''; save(); applyTheme(); render(); return; }
+    if (a === 'accreset') { S.settings.accent = ''; save(); applyTheme(); render(); return; }
     if (a === 'add') return editBook(null);
     if (a === 'close') return closeModal();
     if (a === 'quicklog') { var pg = $('#pg'); return logSession(homePick, today(), pg.value, $('#mins').value, ''); }
@@ -565,6 +608,7 @@
   document.addEventListener('change', function (e) {
     var t = e.target;
     if (t.id === 'sort') { lib.sort = t.value; render(); }
+    if (t.id === 's-acc') { S.settings.accent = t.value; save(); applyTheme(); render(); }
     if (t.dataset.target) { book(t.dataset.target).target = t.value; save(); render(); }
     if (t.id === 'gr' && t.files[0]) {
       t.files[0].text().then(function (text) {
@@ -583,6 +627,7 @@
 
   // offline copy is saved after the first screen has loaded, so it does not slow the first visit
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) window.addEventListener('load', function () { setTimeout(function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }, 1500); });
+  applyTheme();
   render();
   window.RR_TEST = { state: function () { return S; }, sessions: sessions, speed: speed, streaks: streaks, importGoodreads: importGoodreads, pageNow: pageNow };
 })();
