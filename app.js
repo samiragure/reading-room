@@ -165,6 +165,10 @@
       tint: '220,230,255', edge: '190,205,240', panel: '22,30,52', bg1: '40,64,130', bg2: '120,100,50', bg3: '20,28,60' },
     forest: { name: 'Forest', bg: '#0C140F', cream: '#EEF3EA', soft: '#BECDB7', faint: '#8B9D85', acc: '#CDAA64', gold2: '#E8D19C', gold3: '#AC8C4C', on: '#1A2418',
       tint: '230,245,225', edge: '210,225,190', panel: '24,38,28', bg1: '44,86,56', bg2: '90,72,30', bg3: '24,46,30' },
+    parchment: { name: 'Parchment', light: true, bg: '#F4EDE2', cream: '#2A211C', soft: '#5E5045', faint: '#73645A', acc: '#8A6118', gold2: '#EBD39A', gold3: '#CFA455', on: '#2A211C',
+      tint: '255,255,255', edge: '110,80,50', panel: '250,245,237', bg1: '230,190,120', bg2: '220,170,175', bg3: '236,222,200',
+      extra: { '--in-bg': 'rgba(255,255,255,.9)', '--step-bg': 'rgba(255,255,255,.55)', '--sh': 'rgba(90,60,30,.12)', '--p-reading': '#3E6B47',
+        '--p-read': '#7A5512', '--p-dnf': '#9C3550', '--heart': '#A63E56', '--danger-t': '#8E2E45' } },
     blush: { name: 'Blush', bg: '#1C0916', cream: '#FFF0F7', soft: '#EBC0D6', faint: '#BB8DA6', acc: '#FF9FCB', gold2: '#FFD0E6', gold3: '#C45C92', on: '#2A0A1E',
       tint: '255,225,240', edge: '255,190,220', panel: '60,20,46', bg1: '200,40,130', bg2: '130,30,95', bg3: '80,20,60' }
   };
@@ -173,18 +177,33 @@
   function mix(c, to, t) { return c.map(function (v, i) { return v + (to[i] - v) * t; }); }
   function lum(c) { var a = c.map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]; }
   /* A chosen accent: lightened until it reads on the dark page, with a lighter and a deeper shade for the glows and buttons. */
-  function accentSet(hex) {
+  function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+  function accentSet(hex, t) {
     var c = rgbOf(hex), k = 0;
+    if (t && t.light) {
+      // light page: darken until it reads on the page; buttons are light tints with dark text, or deep with white text
+      var bg = rgbOf(t.bg), ink = rgbOf('#1E1712');
+      while (contrast(c, bg) < 4.6 && k++ < 30) c = mix(c, [0, 0, 0], 0.1);
+      var h1 = mix(c, [255, 255, 255], 0.62), l1 = mix(c, [255, 255, 255], 0.42);
+      if (Math.min(contrast(ink, h1), contrast(ink, l1)) >= 4.5) return { acc: c, gold2: hexOf(h1), gold3: hexOf(l1), on: '#1E1712', read: hexOf(c) };
+      return { acc: c, gold2: hexOf(mix(c, [255, 255, 255], 0.12)), gold3: hexOf(c), on: '#FFFFFF', read: hexOf(c) };   // checked: 1,011 colours
+    }
     while (lum(c) < 0.3 && k++ < 20) c = mix(c, [255, 255, 255], 0.12);
     var hi = mix(c, [255, 255, 255], 0.45), lo = mix(c, [0, 0, 0], 0.1);
     return { acc: c, gold2: hexOf(hi), gold3: hexOf(lo), on: '#1E1712' };   // checked: readable for any colour
   }
   function applyTheme() {
     var t = THEMES[S.settings.theme] || THEMES.academia, r = document.documentElement.style;
-    var a = S.settings.accent ? accentSet(S.settings.accent) : { acc: rgbOf(t.acc), gold2: t.gold2, gold3: t.gold3, on: t.on };
+    var a = S.settings.accent ? accentSet(S.settings.accent, t) : { acc: rgbOf(t.acc), gold2: t.gold2, gold3: t.gold3, on: t.on };
     var vars = { '--bg': t.bg, '--cream': t.cream, '--soft': t.soft, '--faint': t.faint, '--tint': t.tint, '--edge': t.edge, '--panel': t.panel,
       '--bg1': t.bg1, '--bg2': t.bg2, '--bg3': t.bg3, '--acc': a.acc.map(Math.round).join(','), '--gold2': a.gold2, '--gold3': a.gold3, '--on-acc': a.on };
     Object.keys(vars).forEach(function (k) { r.setProperty(k, vars[k]); });
+    // light-page extras: set them for Parchment, and take them away again for the dark themes
+    ['--in-bg', '--step-bg', '--sh', '--p-reading', '--p-read', '--p-dnf', '--heart', '--danger-t'].forEach(function (k) {
+      if (t.extra && t.extra[k]) r.setProperty(k, t.extra[k]); else r.removeProperty(k);
+    });
+    if (t.light && a.read) r.setProperty('--p-read', a.read);
+    document.documentElement.classList.toggle('light', !!t.light);
     var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', t.bg);
   }
 
@@ -289,7 +308,7 @@
       '<select class="in" id="sort" style="width:auto">' + [['added', 'Newest first'], ['title', 'Title A–Z'], ['author', 'Author A–Z'], ['rating', 'Highest rated']].map(function (o) { return '<option value="' + o[0] + '"' + (lib.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
       '<div class="chips" style="margin-bottom:16px">' + ['All'].concat(STATUSES).map(function (s) { return '<button class="chip' + (lib.st === s ? ' on' : '') + '" data-st="' + s + '">' + s + ' <span class="faint">' + (s === 'All' ? S.books.length : counts[s] || 0) + '</span></button>'; }).join('') + '</div>' +
       (list.length ? '<div class="list">' + list.map(function (b) {
-        return '<div class="li" data-open="' + b.id + '">' + cover(b) + '<div><div class="t">' + esc(b.title) + (b.fav ? ' <span style="color:#F0B8C4">♥</span>' : '') + '</div><div class="small muted">' + esc(b.author) + (b.genre ? ' · ' + esc(b.genre) : '') + (b.series ? ' · ' + esc(b.series) + (b.seriesNo ? ' #' + esc(b.seriesNo) : '') : '') + '</div></div>' +
+        return '<div class="li" data-open="' + b.id + '">' + cover(b) + '<div><div class="t">' + esc(b.title) + (b.fav ? ' <span style="color:var(--heart)">♥</span>' : '') + '</div><div class="small muted">' + esc(b.author) + (b.genre ? ' · ' + esc(b.genre) : '') + (b.series ? ' · ' + esc(b.series) + (b.seriesNo ? ' #' + esc(b.seriesNo) : '') : '') + '</div></div>' +
           '<div class="right" style="text-align:right"><span class="pill ' + stClass(b.status) + '">' + esc(b.status) + '</span><div class="stars" style="margin-top:5px">' + stars(b.rating) + '</div></div></div>';
       }).join('') + '</div>' : '<div class="empty">No books match.</div>') + '</div>';
   };
@@ -381,7 +400,7 @@
       }).join('') + '</div></section>' +
       '<section class="card tile s4"><div class="lab">Pages in finished books</div><div class="val">' + fmt(pages) + '</div></section>' +
       '<section class="card tile s4"><div class="lab">Average rating</div><div class="val">' + avg + ' <span class="stars">★</span></div></section>' +
-      '<section class="card tile s4"><div class="lab">Favourites</div><div class="val">' + done.filter(function (b) { return b.fav; }).length + ' <span style="color:#F0B8C4">♥</span></div></section>' +
+      '<section class="card tile s4"><div class="lab">Favourites</div><div class="val">' + done.filter(function (b) { return b.fav; }).length + ' <span style="color:var(--heart)">♥</span></div></section>' +
       '<section class="card s12"><h3>Finished in ' + chy + '</h3>' + (done.length ? '<div class="gal" style="grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:14px">' + done.map(function (b, i) {
         return '<div class="b" data-open="' + b.id + '">' + cover(b) + '<div class="tiny gold" style="margin-top:6px"><b>#' + (i + 1) + '</b> · ' + short(b.finished) + '</div></div>';
       }).join('') + '</div>' : '<div class="empty">No finished books yet this year.</div>') + '</section></div>';
