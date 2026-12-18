@@ -151,7 +151,7 @@
       '<defs><linearGradient id="rg" x1="0" x2="1"><stop offset="0" style="stop-color:var(--gold3)"/><stop offset="1" style="stop-color:var(--gold2)"/></linearGradient></defs>' +
       '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="rgba(255,240,220,.08)" stroke-width="12"/>' +
       '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="url(#rg)" stroke-width="12" stroke-linecap="round" ' +
-      'stroke-dasharray="' + (c * f).toFixed(1) + ' ' + c.toFixed(1) + '" style="filter:drop-shadow(0 0 6px rgba(226,194,122,.7))"/></svg>' +
+      'stroke-dasharray="' + (c * f).toFixed(1) + ' ' + c.toFixed(1) + '" class="arc" style="filter:drop-shadow(0 0 6px rgba(var(--acc),.7))"/></svg>' +
       '<div class="c"><div><div class="big" style="font-size:' + Math.round(size / 4) + 'px">' + value + '</div><div class="small muted">' + label + '</div></div></div></div>';
   }
 
@@ -533,12 +533,50 @@
 
   /* ---------- render and events ---------- */
   function view() { var v = (location.hash || '#home').slice(1); return V[v] ? v : 'home'; }
+  var lastView = null;
   function render() {
     var v = view(), main = $('#main');
     applyTheme();
     main.innerHTML = V[v]();
     $$('#nav a').forEach(function (a) { a.classList.toggle('on', a.dataset.v === v); });
     fixCovers(main);
+    if (v !== lastView) animateIn(main);      // only when you arrive on a tab, not on every tap
+    lastView = v;
+  }
+
+  /* ---------- arrival animations: cards rise in, rings and bars fill, numbers count up ---------- */
+  var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function animateIn(root) {
+    if (calm) return;
+    $$('.card, .gal .b, .li', root).slice(0, 24).forEach(function (el, i) {
+      el.style.animationDelay = Math.min(i, 12) * 45 + 'ms'; el.classList.add('rise');
+    });
+    var fills = [];
+    $$('.arc', root).forEach(function (c) { fills.push([c, 'strokeDasharray', c.getAttribute('stroke-dasharray')]); c.style.strokeDasharray = '0 999'; });
+    $$('.bar > i', root).forEach(function (b) { fills.push([b, 'width', b.style.width]); b.style.width = '0%'; });
+    $$('.bars .bv', root).forEach(function (b) { fills.push([b, 'height', b.style.height]); b.style.height = '4px'; });
+    $$('.val, .ring .big', root).forEach(countUp);
+    // two frames later the browser has drawn the empty state, so the change animates
+    requestAnimationFrame(function () { requestAnimationFrame(function () {
+      fills.forEach(function (f) { f[0].classList.add('fill'); f[0].style[f[1]] = f[2]; });
+    }); });
+  }
+  function countUp(el) {
+    var node = el.firstChild;
+    if (!node || node.nodeType !== 3) return;
+    var m = node.nodeValue.match(/^(\s*)([\d,]+(?:\.\d+)?)([\s\S]*)$/);
+    if (!m) return;
+    var target = parseFloat(m[2].replace(/,/g, '')), dec = (m[2].split('.')[1] || '').length, start = null;
+    if (!target) return;
+    function show(v) { node.nodeValue = m[1] + (dec ? v.toFixed(dec) : Math.round(v).toLocaleString('en-GB')) + m[3]; }
+    show(0);
+    function step(t) {
+      if (start === null) start = t;
+      var k = Math.min(1, (t - start) / 900), e = 1 - Math.pow(1 - k, 3);
+      show(target * e);
+      if (k < 1) requestAnimationFrame(step); else show(target);
+    }
+    requestAnimationFrame(step);
   }
   window.addEventListener('hashchange', function () { render(); window.scrollTo(0, 0); });
 

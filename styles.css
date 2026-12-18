@@ -175,3 +175,17 @@ td{padding:10px;border-bottom:1px solid rgba(var(--edge),.07)}
   .year{grid-template-columns:30px repeat(31,1fr);gap:2px}
   .hide-sm{display:none}
 }
+
+/* ---------- motion ---------- */
+@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.rise{animation:rise .5s cubic-bezier(.2,.7,.2,1) both}
+.arc.fill{transition:stroke-dasharray 1.2s cubic-bezier(.2,.7,.2,1)}
+.bar>i.fill{transition:width 1s cubic-bezier(.2,.7,.2,1) .15s}
+.bars .bv.fill{transition:height .9s cubic-bezier(.2,.7,.2,1)}
+/* candlelight: two soft pools of the accent colour drifting slowly behind everything (moves only, no blur, so it is cheap to draw) */
+body::before,body::after{content:"";position:fixed;z-index:0;pointer-events:none;border-radius:50%;width:70vmax;height:70vmax}
+body::before{left:-25vmax;top:-20vmax;background:radial-gradient(closest-side,rgba(var(--acc),.10),transparent);animation:candle1 19s ease-in-out infinite alternate}
+body::after{right:-30vmax;bottom:-30vmax;background:radial-gradient(closest-side,rgba(var(--acc),.07),transparent);animation:candle2 23s ease-in-out infinite alternate}
+@keyframes candle1{0%{transform:translate(0,0) scale(1);opacity:.7}35%{opacity:1}70%{opacity:.6}100%{transform:translate(8vmax,6vmax) scale(1.08);opacity:.95}}
+@keyframes candle2{0%{transform:translate(0,0) scale(1.05);opacity:.9}50%{opacity:.55}100%{transform:translate(-7vmax,-5vmax) scale(.95);opacity:1}}
+@media (prefers-reduced-motion:reduce){.rise{animation:none}.arc.fill,.bar>i.fill,.bars .bv.fill{transition:none}body::before,body::after{animation:none}}
